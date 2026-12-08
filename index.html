@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c8607a">
+<title>Lucía</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#fdf6f3; --card:#fff; --ink:#3a2a2e; --muted:#8a7479; --line:#f0e2de;
+    --accent:#c8607a; --accent-soft:#f8e3e8; --ok:#5f9e7f;
+    --radius:16px; --shadow:0 2px 10px rgba(120,60,70,.08);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px}
+  header{position:sticky;top:0;z-index:5;background:var(--bg);
+    padding:calc(14px + env(safe-area-inset-top)) 18px 8px}
+  header h1{margin:0;font-size:26px;letter-spacing:-.5px}
+  header p{margin:2px 0 0;color:var(--muted);font-size:14px}
+  main{padding:4px 14px calc(96px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+  .subtabs{display:flex;gap:6px;overflow-x:auto;padding:6px 0 10px}
+  .subtabs button{flex:none;border:1px solid var(--line);background:var(--card);color:var(--ink);
+    padding:8px 14px;border-radius:999px;font-size:14px}
+  .subtabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);
+    padding:14px;margin-bottom:12px}
+  .card h3{margin:0 0 6px;font-size:17px}
+  .muted{color:var(--muted);font-size:14px}
+  .row{display:flex;gap:8px;align-items:center}
+  .row > *{flex:1;min-width:0}
+  label{display:block;font-size:13px;color:var(--muted);margin:8px 0 4px}
+  input,select,textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);
+    border-radius:12px;background:#fffdfc;color:var(--ink)}
+  textarea{min-height:70px;resize:vertical}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+  button.btn{border:0;background:var(--accent);color:#fff;padding:11px 16px;border-radius:12px;
+    font:inherit;font-weight:600;width:100%;margin-top:10px}
+  button.ghost{background:var(--accent-soft);color:var(--accent)}
+  button.link{border:0;background:none;color:var(--accent);font:inherit;padding:4px 6px}
+  button.del{border:0;background:none;color:#b55;font-size:13px;padding:4px 6px}
+  .list-item{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    padding:10px 0;border-bottom:1px solid var(--line)}
+  .list-item:last-child{border-bottom:0}
+  .big{font-size:22px;font-weight:700;color:var(--accent)}
+  .pill{display:inline-block;background:var(--accent-soft);color:var(--accent);border-radius:999px;
+    padding:2px 10px;font-size:13px;font-weight:600}
+  .result{background:var(--accent-soft);border-radius:12px;padding:12px;margin-top:10px;text-align:center}
+  .empty{text-align:center;color:var(--muted);padding:24px 8px}
+  nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);
+    display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:10}
+  nav button{flex:1;border:0;background:none;color:var(--muted);font:inherit;font-size:12px;
+    padding:6px 0;border-radius:12px}
+  nav button .ic{display:block;font-size:22px;line-height:1.2}
+  nav button.on{color:var(--accent);background:var(--accent-soft)}
+  .fab{position:fixed;right:18px;bottom:calc(82px + env(safe-area-inset-bottom));width:56px;height:56px;
+    border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:30px;
+    box-shadow:0 4px 14px rgba(200,96,122,.4);z-index:9}
+  dialog{border:0;border-radius:20px;padding:18px;width:min(94vw,520px);max-height:88vh;overflow:auto}
+  dialog::backdrop{background:rgba(50,20,30,.35)}
+  dialog h2{margin:0 0 6px;font-size:20px}
+  .ing-row{display:grid;grid-template-columns:1fr 80px 70px 28px;gap:6px;margin-bottom:6px}
+  .ing-row input,.ing-row select{padding:8px}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  td{padding:7px 0;border-bottom:1px solid var(--line)}
+  td.q{text-align:right;font-weight:600;white-space:nowrap}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .chips button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;color:var(--ink)}
+  .chips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .stepper{display:flex;align-items:center;gap:10px;justify-content:center;margin:8px 0}
+  .stepper button{width:40px;height:40px;border-radius:50%;border:0;background:var(--accent-soft);color:var(--accent);font-size:22px}
+  .stepper input{width:80px;text-align:center;font-size:20px;font-weight:700}
+  .chat{display:flex;flex-direction:column;gap:8px;margin-bottom:150px}
+  .msg{max-width:88%;padding:10px 13px;border-radius:16px;line-height:1.4;font-size:15px;word-wrap:break-word}
+  .msg.u{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+  .msg.m{align-self:flex-start;background:var(--card);box-shadow:var(--shadow);border-bottom-left-radius:4px}
+  .msg.m ul{margin:4px 0;padding-left:20px}
+  .composer{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));z-index:8;
+    background:var(--bg);padding:8px 14px;border-top:1px solid var(--line)}
+  .composer .row{max-width:640px;margin:0 auto}
+  .composer textarea{min-height:44px;max-height:120px;border-radius:22px;padding:11px 14px}
+  .composer button.send{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--accent);color:#fff;font-size:20px}
+  .composer button.send:disabled{opacity:.5}
+  .typing{opacity:.6;font-style:italic}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Hola, Lucía ✨</h1>
+  <p id="subtitle">Tu app, a tu medida</p>
+</header>
+<main id="app"></main>
+
+<button class="fab" id="fab" aria-label="Añadir">+</button>
+
+<nav>
+  <button data-tab="cocina" class="on"><span class="ic">🍳</span>Cocina</button>
+  <button data-tab="biblioteca"><span class="ic">📚</span>Biblioteca</button>
+  <button data-tab="asistente"><span class="ic">💬</span>Asistente</button>
+  <button data-tab="ajustes"><span class="ic">⚙️</span>Ajustes</button>
+</nav>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+
+<script>
+/* ---------- Datos (se guardan solo en el móvil) ---------- */
+const KEY = 'lucia-app-v1';
+const seed = {
+  porciones: [
+    {id:id(), nombre:'Arroz (crudo)', cantidad:70, unidad:'g'},
+    {id:id(), nombre:'Quinoa (cruda)', cantidad:60, unidad:'g'},
+    {id:id(), nombre:'Pescado', cantidad:150, unidad:'g'},
+  ],
+  recetas: [],
+  calculos: [
+    {id:id(), nombre:'Gelatina', polvo:170, liquido:2000, unidadLiquido:'ml'},
+  ],
+  biblioteca: [],
+};
+function id(){ return Math.random().toString(36).slice(2,10) }
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || structuredClone(seed) }catch{ return structuredClone(seed) } }
+let db = load();
+function save(){ localStorage.setItem(KEY, JSON.stringify(db)) }
+save();
+
+/* ---------- Utilidades ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => { if(!isFinite(n)) return '–'; const r = n >= 10 ? Math.round(n) : Math.round(n*10)/10; return r.toLocaleString('es-ES') };
+const num = v => parseFloat(String(v).replace(',', '.'));
+
+let state = {tab:'cocina', sub:'porciones', filtroTienda:'', buscar:''};
+
+/* ---------- Navegación ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  state.tab = b.dataset.tab;
+  state.sub = {cocina:'porciones'}[state.tab] || '';
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  render(); scrollTo(0,0);
+});
+$('#fab').onclick = () => {
+  if(state.tab === 'biblioteca') editBiblio();
+  else if(state.sub === 'porciones') editPorcion();
+  else if(state.sub === 'recetas') editReceta();
+  else if(state.sub === 'calculadora') editCalculo();
+};
+
+function render(){
+  const T = {
+    cocina: ['Cocina 🍳','Todo medido a la medida de Lucía'],
+    biblioteca: ['Biblioteca 📚','Tus tallas, tiendas y favoritos'],
+    asistente: ['Asistente 💬','Pregúntale lo que quieras de cocina'],
+    ajustes: ['Ajustes ⚙️','Copia de seguridad y más'],
+  }[state.tab];
+  $('#title').textContent = T[0]; $('#subtitle').textContent = T[1];
+  $('#fab').style.display = ['ajustes','asistente'].includes(state.tab) ? 'none' : '';
+  $('#app').innerHTML = ({cocina:viewCocina, biblioteca:viewBiblio, asistente:viewAsistente, ajustes:viewAjustes})[state.tab]();
+}
+
+/* ================= COCINA ================= */
+function viewCocina(){
+  const subs = [['porciones','Mis porciones'],['recetas','Recetas'],['calculadora','Calculadora']];
+  let h = `<div class="subtabs">${subs.map(([k,t]) =>
+    `<button class="${state.sub===k?'on':''}" onclick="state.sub='${k}';render()">${t}</button>`).join('')}</div>`;
+  if(state.sub === 'porciones') h += viewPorciones();
+  if(state.sub === 'recetas') h += viewRecetas();
+  if(state.sub === 'calculadora') h += viewCalculadora();
+  return h;
+}
+
+/* --- Porciones --- */
+function viewPorciones(){
+  if(!db.porciones.length) return `<div class="empty">Aún no hay porciones.<br>Pulsa + para añadir cuánto comes de cada cosa.</div>`;
+  return `<div class="card"><h3>Una porción de Lucía</h3>
+    <p class="muted">Lo que sueles comer de cada cosa. Las recetas se calculan con esto.</p>
+    ${db.porciones.map(p => `<div class="list-item">
+      <div>${esc(p.nombre)}</div>
+      <div class="row" style="flex:none;gap:2px"><span class="pill">${fmt(p.cantidad)} ${esc(p.unidad)}</span>
+      <button class="link" onclick="editPorcion('${p.id}')">Editar</button></div></div>`).join('')}
+  </div>`;
+}
+function editPorcion(pid){
+  const p = db.porciones.find(x => x.id === pid) || {nombre:'', cantidad:'', unidad:'g'};
+  openDialog(`<h2>${pid?'Editar':'Nueva'} porción</h2>
+    <label>Alimento</label><input name="nombre" value="${esc(p.nombre)}" placeholder="Ej: Pasta" required>
+    <div class="row"><div><label>Cantidad por porción</label><input name="cantidad" inputmode="decimal" value="${esc(p.cantidad)}" required></div>
+    <div><label>Unidad</label>${unitSelect('unidad', p.unidad)}</div></div>
+    <button class="btn" value="ok">Guardar</button>
+    ${pid?`<button class="btn ghost" value="del">Borrar</button>`:''}`,
+  (f, v) => {
+    if(v === 'del'){ db.porciones = db.porciones.filter(x => x.id !== pid) }
+    else { const o = {id:pid||id(), nombre:f.nombre.trim(), cantidad:num(f.cantidad), unidad:f.unidad};
+      if(!o.nombre || !isFinite(o.cantidad)) return false;
+      pid ? Object.assign(p, o) : db.porciones.push(o) }
+    save(); render();
+  });
+}
+function unitSelect(name, val){
+  return `<select name="${name}">${['g','ml','ud','cda','cdta','taza'].map(u =>
+    `<option ${u===val?'selected':''}>${u}</option>`).join('')}</select>`;
+}
+
+/* --- Recetas --- */
+function viewRecetas(){
+  if(!db.recetas.length) return `<div class="empty">Aún no hay recetas.<br>Pulsa + y apunta una receta tal cual te la dan (por ejemplo, para 4 personas). La app te la pasa a porciones de Lucía.</div>`;
+  return db.recetas.map(r => `<div class="card" onclick="verReceta('${r.id}')" style="cursor:pointer">
+    <h3>${esc(r.nombre)}</h3>
+    <div class="muted">${r.ingredientes.length} ingredientes · receta original para ${fmt(r.raciones)}</div></div>`).join('');
+}
+/* Factor: si la receta tiene un ingrediente con porción guardada, se escala para que ese ingrediente
+   coincida con la porción de Lucía. Si no, se divide entre las raciones originales. */
+function factorLucia(r){
+  for(const ing of r.ingredientes){
+    const p = db.porciones.find(x => x.nombre.toLowerCase().split(' (')[0] === ing.nombre.toLowerCase().trim() && x.unidad === ing.unidad);
+    if(p && ing.cantidad > 0) return {f: p.cantidad / ing.cantidad, base: `${p.nombre}: ${fmt(p.cantidad)} ${p.unidad}`};
+  }
+  return {f: 1 / (r.raciones || 1), base: null};
+}
+function verReceta(rid, n=1){
+  const r = db.recetas.find(x => x.id === rid); if(!r) return;
+  const {f, base} = factorLucia(r);
+  openDialog(`<h2>${esc(r.nombre)}</h2>
+    <p class="muted">${base ? `Ajustada a tu porción de <b>${esc(base)}</b>.` : `Original para ${fmt(r.raciones)} → dividida por persona.`}</p>
+    <div class="stepper"><button type="button" onclick="verReceta('${rid}',${Math.max(.5,n-.5)})">−</button>
+      <div style="text-align:center"><div class="big">${fmt(n)}</div><div class="muted">porción${n==1?'':'es'} de Lucía</div></div>
+      <button type="button" onclick="verReceta('${rid}',${n+.5})">+</button></div>
+    <table>${r.ingredientes.map(i => `<tr><td>${esc(i.nombre)}</td><td class="q">${fmt(i.cantidad*f*n)} ${esc(i.unidad)}</td></tr>`).join('')}</table>
+    ${r.pasos ? `<label>Pasos</label><div style="white-space:pre-wrap">${esc(r.pasos)}</div>` : ''}
+    <button class="btn ghost" type="button" onclick="dlg.close();editReceta('${rid}')">Editar receta</button>
+    <button class="btn" value="x">Cerrar</button>`, () => {});
+}
+function editReceta(rid){
+  const r = db.recetas.find(x => x.id === rid) || {nombre:'', raciones:4, ingredientes:[{nombre:'',cantidad:'',unidad:'g'}], pasos:''};
+  const row = i => `<div class="ing-row"><input name="in" placeholder="Ingrediente" value="${esc(i.nombre)}">
+    <input name="iq" inputmode="decimal" placeholder="Cant." value="${esc(i.cantidad)}">${unitSelect('iu', i.unidad)}
+    <button type="button" class="del" onclick="this.parentNode.remove()">✕</button></div>`;
+  openDialog(`<h2>${rid?'Editar':'Nueva'} receta</h2>
+    <label>Nombre</label><input name="nombre" value="${esc(r.nombre)}" required>
+    <label>La receta original es para (personas/raciones)</label><input name="raciones" inputmode="decimal" value="${esc(r.raciones)}">
+    <label>Ingredientes (tal cual vienen en la receta)</label><div id="ings">${r.ingredientes.map(row).join('')}</div>
+    <button type="button" class="link" id="addIng">+ Añadir ingrediente</button>
+    <label>Pasos (opcional)</label><textarea name="pasos">${esc(r.pasos)}</textarea>
+    <button class="btn" value="ok">Guardar</button>
+    ${rid?`<button class="btn ghost" value="del">Borrar receta</button>`:''}`,
+  (f, v, form) => {
+    if(v === 'del'){ db.recetas = db.recetas.filter(x => x.id !== rid) }
+    else {
+      const ns = [...form.querySelectorAll('[name=in]')], qs = [...form.querySelectorAll('[name=iq]')], us = [...form.querySelectorAll('[name=iu]')];
+      const ingredientes = ns.map((n,k) => ({nombre:n.value.trim(), cantidad:num(qs[k].value), unidad:us[k].value})).filter(i => i.nombre && isFinite(i.cantidad));
+      const o = {id:rid||id(), nombre:f.nombre.trim(), raciones:num(f.raciones)||1, ingredientes, pasos:f.pasos};
+      if(!o.nombre) return false;
+      rid ? Object.assign(r, o) : db.recetas.push(o);
+    }
+    save(); render();
+  });
+  $('#addIng').onclick = () => $('#ings').insertAdjacentHTML('beforeend', row({nombre:'',cantidad:'',unidad:'g'}));
+}
+
+/* --- Calculadora de proporciones (gelatina, flan...) --- */
+function viewCalculadora(){
+  const c = db.calculos.find(x => x.id === state.calc) || db.calculos[0];
+  let h = `<div class="card"><h3>¿Cuánto polvo le echo?</h3>
+    <p class="muted">Mira el sobre: cuánto polvo es para cuánto líquido. Luego pon cuánto quieres hacer tú.</p>
+    ${db.calculos.length ? `<div class="chips">${db.calculos.map(x =>
+      `<button class="${c&&x.id===c.id?'on':''}" onclick="state.calc='${x.id}';render()">${esc(x.nombre)}</button>`).join('')}</div>` : ''}
+    <div class="row"><div><label>Polvo del sobre (g)</label><input id="cPolvo" inputmode="decimal" value="${c?c.polvo:''}"></div>
+    <div><label>Para líquido (ml)</label><input id="cLiq" inputmode="decimal" value="${c?c.liquido:''}"></div></div>
+    <label>Yo quiero hacer (ml de agua/leche)</label><input id="cQuiero" inputmode="decimal" value="250" placeholder="Ej: 250 = una taza">
+    <div class="chips">${[['1 taza',250],['1 vaso',200],['½ litro',500],['1 litro',1000]].map(([t,v]) =>
+      `<button type="button" onclick="cQuiero.value=${v};calc()">${t}</button>`).join('')}</div>
+    <div class="result"><div class="muted">Necesitas</div><div class="big" id="cRes">–</div><div class="muted" id="cRes2"></div></div>
+    ${c?`<button class="btn ghost" onclick="editCalculo('${c.id}')">Editar «${esc(c.nombre)}»</button>`:''}
+  </div>`;
+  setTimeout(() => { ['cPolvo','cLiq','cQuiero'].forEach(i => $('#'+i).oninput = calc); calc() });
+  return h;
+}
+function calc(){
+  const p = num($('#cPolvo').value), l = num($('#cLiq').value), q = num($('#cQuiero').value);
+  const r = p / l * q;
+  $('#cRes').textContent = isFinite(r) && l > 0 ? `${fmt(r)} g de polvo` : '–';
+  $('#cRes2').textContent = isFinite(r) && l > 0 ? `para ${fmt(q)} ml (${fmt(q/l*100)}% del sobre)` : '';
+}
+function editCalculo(cid){
+  const c = db.calculos.find(x => x.id === cid) || {nombre:'', polvo:'', liquido:''};
+  openDialog(`<h2>${cid?'Editar':'Nuevo'} producto</h2>
+    <p class="muted">Guárdalo una vez y ya no tendrás que mirar el sobre.</p>
+    <label>Nombre</label><input name="nombre" value="${esc(c.nombre)}" placeholder="Ej: Flan Royal" required>
+    <div class="row"><div><label>Polvo (g)</label><input name="polvo" inputmode="decimal" value="${esc(c.polvo)}" required></div>
+    <div><label>Para líquido (ml)</label><input name="liquido" inputmode="decimal" value="${esc(c.liquido)}" required></div></div>
+    <button class="btn" value="ok">Guardar</button>
+    ${cid?`<button class="btn ghost" value="del">Borrar</button>`:''}`,
+  (f, v) => {
+    if(v === 'del'){ db.calculos = db.calculos.filter(x => x.id !== cid) }
+    else { const o = {id:cid||id(), nombre:f.nombre.trim(), polvo:num(f.polvo), liquido:num(f.liquido)};
+      if(!o.nombre || !isFinite(o.polvo) || !(o.liquido > 0)) return false;
+      cid ? Object.assign(c, o) : db.calculos.push(o); state.calc = o.id }
+    save(); render();
+  });
+}
+
+/* ================= BIBLIOTECA ================= */
+function viewBiblio(){
+  const tiendas = [...new Set(db.biblioteca.map(b => b.tienda))].sort();
+  const q = state.buscar.toLowerCase();
+  const items = db.biblioteca
+    .filter(b => !state.filtroTienda || b.tienda === state.filtroTienda)
+    .filter(b => !q || [b.tienda,b.categoria,b.producto,b.talla,b.notas].join(' ').toLowerCase().includes(q))
+    .sort((a,b) => a.tienda.localeCompare(b.tienda) || a.producto.localeCompare(b.producto));
+  let h = `<input id="buscar" placeholder="🔎 Buscar: tienda, producto, talla…" value="${esc(state.buscar)}">
+    <div class="chips" style="margin:10px 0">
+      <button class="${!state.filtroTienda?'on':''}" onclick="state.filtroTienda='';render()">Todas</button>
+      ${tiendas.map(t => `<button class="${state.filtroTienda===t?'on':''}" onclick="state.filtroTienda=${esc(JSON.stringify(t))};render()">${esc(t)}</button>`).join('')}
+    </div>`;
+  if(!items.length) h += `<div class="empty">${db.biblioteca.length ? 'Nada coincide con la búsqueda.' : 'Pulsa + para apuntar tu primera talla o producto.'}</div>`;
+  h += items.map(b => `<div class="card" onclick="editBiblio('${b.id}')" style="cursor:pointer">
+    <div class="row" style="justify-content:space-between"><div>
+      <div class="muted">${esc(b.tienda)}${b.categoria?' · '+esc(b.categoria):''}</div>
+      <h3 style="margin:2px 0">${esc(b.producto)}</h3></div>
+      ${b.talla?`<span class="pill" style="flex:none;font-size:15px">${esc(b.talla)}</span>`:''}</div>
+    ${b.notas?`<div class="muted" style="margin-top:4px">${esc(b.notas)}</div>`:''}</div>`).join('');
+  setTimeout(() => { const i = $('#buscar'); i.oninput = () => { state.buscar = i.value; const pos = i.selectionStart; render(); const n = $('#buscar'); n.focus(); n.setSelectionRange(pos,pos) } });
+  return h;
+}
+function editBiblio(bid){
+  const b = db.biblioteca.find(x => x.id === bid) || {tienda:state.filtroTienda||'', categoria:'', producto:'', talla:'', notas:''};
+  const tiendas = [...new Set(db.biblioteca.map(x => x.tienda))];
+  const cats = [...new Set(['Ropa','Ropa interior','Calzado','Deporte','Perfume','Maquillaje','Cuidado personal', ...db.biblioteca.map(x => x.categoria).filter(Boolean)])];
+  openDialog(`<h2>${bid?'Editar':'Nuevo'} registro</h2>
+    <label>Tienda</label><input name="tienda" list="dlTiendas" value="${esc(b.tienda)}" placeholder="Ej: Primark" required>
+    <datalist id="dlTiendas">${tiendas.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+    <label>Categoría</label><input name="categoria" list="dlCats" value="${esc(b.categoria)}">
+    <datalist id="dlCats">${cats.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+    <label>Producto / modelo</label><input name="producto" value="${esc(b.producto)}" placeholder="Ej: Perfume «nombre»" required>
+    <label>Talla (si aplica)</label><input name="talla" value="${esc(b.talla)}" placeholder="Ej: XS, 38, 12 XS…">
+    <label>Notas</label><textarea name="notas" placeholder="Ej: la S me queda grande">${esc(b.notas)}</textarea>
+    <button class="btn" value="ok">Guardar</button>
+    ${bid?`<button class="btn ghost" value="del">Borrar</button>`:''}`,
+  (f, v) => {
+    if(v === 'del'){ db.biblioteca = db.biblioteca.filter(x => x.id !== bid) }
+    else { const o = {id:bid||id(), tienda:f.tienda.trim(), categoria:f.categoria.trim(), producto:f.producto.trim(), talla:f.talla.trim(), notas:f.notas.trim()};
+      if(!o.tienda || !o.producto) return false;
+      bid ? Object.assign(b, o) : db.biblioteca.push(o) }
+    save(); render();
+  });
+}
+
+/* ================= ASISTENTE (Gemini, plan gratuito) ================= */
+/* La clave se guarda aparte para que no viaje en las copias de seguridad. */
+const IA_KEY = 'lucia-ia-v1';
+let ia = (() => { try{ return JSON.parse(localStorage.getItem(IA_KEY)) || {} }catch{ return {} } })();
+ia.chat = ia.chat || [];
+function saveIA(){ localStorage.setItem(IA_KEY, JSON.stringify(ia)) }
+let iaBusy = false;
+
+function contextoLucia(){
+  const L = [];
+  L.push('PORCIONES DE LUCÍA (lo que come ella en una ración):');
+  db.porciones.forEach(p => L.push(`- ${p.nombre}: ${p.cantidad} ${p.unidad}`));
+  if(db.calculos.length){ L.push('\nPRODUCTOS EN POLVO GUARDADOS:');
+    db.calculos.forEach(c => L.push(`- ${c.nombre}: ${c.polvo} g de polvo para ${c.liquido} ml`)) }
+  if(db.recetas.length){ L.push('\nSUS RECETAS:');
+    db.recetas.forEach(r => L.push(`- ${r.nombre} (original para ${r.raciones}): ` + r.ingredientes.map(i => `${i.nombre} ${i.cantidad} ${i.unidad}`).join(', '))) }
+  if(db.biblioteca.length){ L.push('\nSU BIBLIOTECA (tallas y productos):');
+    db.biblioteca.forEach(b => L.push(`- ${b.tienda}${b.categoria?' / '+b.categoria:''}: ${b.producto}${b.talla?' — talla '+b.talla:''}${b.notas?' ('+b.notas+')':''}`)) }
+  return L.join('\n');
+}
+function instrucciones(){
+  return `Eres el asistente personal de Lucía dentro de su app. Hablas en español de España, cercano y breve.
+Sobre todo la ayudas con cocina: recetas, cantidades, sustituciones, conservación, y calcular proporciones (por ejemplo cuánto polvo de gelatina o flan echar para cierta cantidad de líquido).
+Cuando des una receta, dala para UNA porción de Lucía usando sus cantidades de abajo, en gramos o ml, salvo que pida otra cosa.
+Si te pregunta por tallas o productos, usa su biblioteca. Si algo no está en sus datos, dilo en lugar de inventarlo.
+Usa listas cortas. Nada de introducciones largas.
+
+DATOS DE LUCÍA:
+${contextoLucia()}`;
+}
+function md(t){
+  let h = esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|\n)#{1,4} ?(.+)/g,'$1<b>$2</b>');
+  h = h.replace(/(?:^|\n)((?:[*-] .+(?:\n|$))+)/g, (m, block) =>
+    '\n<ul>' + block.trim().split('\n').map(l => `<li>${l.replace(/^[*-] /,'')}</li>`).join('') + '</ul>');
+  return h.replace(/\n/g,'<br>').replace(/<br><ul>/g,'<ul>').replace(/<\/ul><br>/g,'</ul>');
+}
+
+function viewAsistente(){
+  if(!iaListo()) return `<div class="card"><h3>Conecta el asistente (gratis)</h3>
+    <p class="muted">El asistente usa Gemini de Google con su plan gratuito. Solo hay que hacerlo una vez:</p>
+    <ol class="muted" style="padding-left:20px;margin:6px 0">
+      <li>Entra en <b>aistudio.google.com/apikey</b> con tu cuenta de Google (mejor una personal de Gmail).</li>
+      <li>Pulsa «Create API key» y cópiala.</li>
+      <li>Pégala en Ajustes → Asistente.</li></ol>
+    <p class="muted">¿Prefieres Claude? También se puede elegir en Ajustes (es de pago por uso).</p>
+    <button class="btn" onclick="irA('ajustes')">Ir a Ajustes</button></div>
+    <div class="card"><h3>Mientras tanto…</h3>
+    <p class="muted">Copia tus datos y pégalos en la app de Gemini o Claude para que te responda con tus porciones.</p>
+    <button class="btn ghost" onclick="copiarContexto()">Copiar mis datos</button></div>`;
+  setTimeout(() => {
+    const t = $('#iaTxt'); if(!t) return;
+    t.oninput = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px' };
+    $('#iaSend').onclick = enviarIA;
+    scrollTo(0, document.body.scrollHeight);
+  });
+  const sugerencias = ['¿Qué ceno hoy con pescado y quinoa?','¿Cuánta gelatina para 300 ml?','Receta de flan para mí sola'];
+  return `<div class="chat">
+    ${ia.chat.length ? '' : `<div class="empty">Pregúntame lo que quieras.<br>Ya me sé tus porciones 😉
+      <div class="chips" style="justify-content:center;margin-top:12px">${sugerencias.map(s =>
+        `<button onclick="$('#iaTxt').value=${esc(JSON.stringify(s))};enviarIA()">${esc(s)}</button>`).join('')}</div></div>`}
+    ${ia.chat.map(m => `<div class="msg ${m.role==='user'?'u':'m'}">${m.role==='user'?esc(m.text).replace(/\n/g,'<br>'):md(m.text)}</div>`).join('')}
+    ${iaBusy ? '<div class="msg m typing">Pensando…</div>' : ''}
+    ${ia.chat.length ? `<button class="link" style="align-self:center" onclick="if(confirm('¿Borrar la conversación?')){ia.chat=[];saveIA();render()}">Borrar conversación</button>` : ''}
+  </div>
+  <div class="composer"><div class="row">
+    <textarea id="iaTxt" rows="1" placeholder="Escribe tu pregunta…"></textarea>
+    <button class="send" id="iaSend" ${iaBusy?'disabled':''} aria-label="Enviar">➤</button></div></div>`;
+}
+function irA(tab){ document.querySelector(`nav button[data-tab=${tab}]`).click() }
+/* Historial para enviar: sin mensajes de error y alternando usuario/asistente. */
+function historial(){
+  const out = [];
+  // Fuera los errores y las preguntas que terminaron en error.
+  const ok = ia.chat.filter((m, i) => !m.err && !(m.role === 'user' && ia.chat[i+1]?.err));
+  for(const m of ok.slice(-20)){
+    const last = out[out.length-1];
+    if(last && last.role === m.role) last.text += '\n\n' + m.text; else out.push({role:m.role, text:m.text});
+  }
+  while(out.length && out[0].role !== 'user') out.shift();
+  return out;
+}
+const iaListo = () => ia.proveedor === 'claude' ? !!ia.claudeKey : !!ia.key;
+
+async function enviarIA(){
+  const t = $('#iaTxt'), q = t.value.trim();
+  if(!q || iaBusy) return;
+  ia.chat.push({role:'user', text:q}); saveIA(); iaBusy = true; render();
+  try{
+    const txt = ia.proveedor === 'claude' ? await preguntarClaude() : await preguntarGemini();
+    ia.chat.push({role:'model', text: txt || 'No he podido responder a eso. Prueba a preguntarlo de otra forma.'});
+  }catch(e){
+    const msg = String(e.message || e);
+    ia.chat.push({role:'model', err:true, text:'⚠️ ' + (/Failed to fetch|NetworkError|Connection error/i.test(msg) ? 'No hay conexión a internet.' : msg)});
+  }
+  iaBusy = false; saveIA();
+  if(state.tab === 'asistente') render();
+}
+
+async function preguntarGemini(){
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(ia.model || 'gemini-flash-latest')}:generateContent`, {
+    method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':ia.key},
+    body: JSON.stringify({
+      systemInstruction:{parts:[{text:instrucciones()}]},
+      contents: historial().map(m => ({role:m.role, parts:[{text:m.text}]})),
+    })});
+  const d = await r.json();
+  if(!r.ok) throw new Error(errorIA(r.status, d));
+  return (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+}
+
+/* Claude, con el SDK oficial de Anthropic cargado en el navegador. */
+const CLAUDE_MODELOS = [
+  ['claude-opus-5-5','Claude Opus 5.5 (el más listo)'],
+  ['claude-sonnet-5-5','Claude Sonnet 5.5 (equilibrado)'],
+  ['claude-haiku-5-5','Claude Haiku 5.5 (el más barato y rápido)'],
+];
+let AnthropicSDK = null;
+async function preguntarClaude(){
+  if(!AnthropicSDK) AnthropicSDK = (await import('https://esm.sh/@anthropic-ai/sdk')).default;
+  // La clave es de Lucía y solo vive en su móvil, por eso se permite usarla desde el navegador.
+  const client = new AnthropicSDK({apiKey: ia.claudeKey, dangerouslyAllowBrowser: true});
+  const model = ia.claudeModel || 'claude-opus-5-5';
+  const params = {
+    model, max_tokens: 16000,
+    output_config: {effort: 'low'},   // charla corta: respuestas rápidas y baratas
+    system: instrucciones(),
+    messages: historial().map(m => ({role: m.role === 'model' ? 'assistant' : 'user', content: m.text})),
+  };
+  let res;
+  try{
+    // Opus/Sonnet 5.5: si un filtro de seguridad rechaza la pregunta, la API reintenta sola con otro modelo.
+    res = model === 'claude-haiku-5-5'
+      ? await client.messages.create(params)
+      : await client.beta.messages.create({...params, betas:['server-side-fallback-2026-07-01'], fallbacks:'default'});
+  }catch(e){
+    if(e instanceof AnthropicSDK.AuthenticationError) throw new Error('La clave de Claude no es válida. Revísala en Ajustes.');
+    if(e instanceof AnthropicSDK.PermissionDeniedError) throw new Error('Esa clave no tiene permiso para usar Claude.');
+    if(e instanceof AnthropicSDK.RateLimitError) throw new Error('Demasiadas preguntas seguidas. Espera un momento.');
+    if(e instanceof AnthropicSDK.APIConnectionError) throw new Error('No hay conexión a internet.');
+    if(e instanceof AnthropicSDK.APIError && /credit|billing/i.test(e.message)) throw new Error('No queda saldo en la cuenta de Claude (console.anthropic.com → Billing).');
+    throw e;
+  }
+  if(res.stop_reason === 'refusal') return 'Prefiero no responder a eso. Prueba a preguntarlo de otra forma.';
+  return res.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+}
+function errorIA(status, d){
+  const m = d?.error?.message || '';
+  if(status === 400 && /API key/i.test(m)) return 'La clave no es válida. Revísala en Ajustes.';
+  if(status === 403) return 'La clave no tiene permiso. Si es de la universidad, prueba con una cuenta personal de Gmail.';
+  if(status === 404) return 'Ese modelo ya no existe. Elige otro en Ajustes → Asistente.';
+  if(status === 429) return 'Has llegado al límite gratuito por ahora. Espera un rato y vuelve a probar.';
+  return `Error ${status}: ${m}`;
+}
+function copiarContexto(){
+  const txt = instrucciones() + '\n\nMi pregunta: ';
+  navigator.clipboard.writeText(txt).then(() => alert('Copiado ✔ Pégalo en Gemini o Claude y escribe tu pregunta al final.'),
+    () => alert('No se pudo copiar.'));
+}
+async function cargarModelos(){
+  const sel = $('#iaModel'); if(!sel || !ia.key) return;
+  try{
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', {headers:{'x-goog-api-key':ia.key}});
+    const d = await r.json(); if(!r.ok) throw new Error(errorIA(r.status, d));
+    const ms = (d.models || []).filter(m => (m.supportedGenerationMethods||[]).includes('generateContent') && /gemini/.test(m.name) && !/embedding|image|tts|audio|live/.test(m.name))
+      .map(m => m.name.replace('models/',''));
+    if(!ms.length) return;
+    if(!ia.model || !ms.includes(ia.model)){ ia.model = ms.find(m => /flash/.test(m) && !/lite|preview|exp/.test(m)) || ms[0]; saveIA() }
+    sel.innerHTML = ms.map(m => `<option ${m===ia.model?'selected':''}>${m}</option>`).join('');
+    $('#iaEstado').textContent = '✔ Clave correcta, asistente listo';
+  }catch(e){ $('#iaEstado').textContent = '⚠️ ' + e.message }
+}
+function guardarClave(){
+  ia.key = $('#iaKeyIn').value.trim(); ia.model = ''; saveIA();
+  $('#iaEstado').textContent = ia.key ? 'Comprobando…' : 'Clave borrada';
+  cargarModelos();
+}
+
+/* ================= AJUSTES ================= */
+function viewAjustes(){
+  const claude = ia.proveedor === 'claude';
+  if(!claude) setTimeout(cargarModelos);
+  return `<div class="card"><h3>Asistente</h3>
+    <label>¿Qué IA quieres usar?</label>
+    <div class="chips">
+      <button class="${claude?'':'on'}" onclick="ia.proveedor='gemini';saveIA();render()">Gemini (gratis)</button>
+      <button class="${claude?'on':''}" onclick="ia.proveedor='claude';saveIA();render()">Claude (de pago)</button>
+    </div>
+    ${claude ? `
+    <p class="muted">Necesita una clave de API de <b>console.anthropic.com</b> (API Keys) con algo de saldo en Billing. No sirve la suscripción de claude.ai: es aparte. Se paga solo lo que se use.</p>
+    <label>Clave de Claude</label>
+    <div class="row"><input id="clKeyIn" type="password" autocomplete="off" value="${esc(ia.claudeKey||'')}" placeholder="sk-ant-…">
+      <button class="btn" style="flex:none;width:auto;margin:0" onclick="ia.claudeKey=clKeyIn.value.trim();saveIA();iaEstado.textContent=ia.claudeKey?'✔ Guardada':'Clave borrada'">Guardar</button></div>
+    <label>Modelo</label>
+    <select onchange="ia.claudeModel=this.value;saveIA()">${CLAUDE_MODELOS.map(([v,t]) =>
+      `<option value="${v}" ${(ia.claudeModel||'claude-opus-5-5')===v?'selected':''}>${t}</option>`).join('')}</select>
+    <p class="muted" id="iaEstado">${ia.claudeKey ? '' : 'Sin clave todavía'}</p>` : `
+    <p class="muted">Clave gratuita de Gemini (aistudio.google.com/apikey).</p>
+    <label>Clave de API</label>
+    <div class="row"><input id="iaKeyIn" type="password" autocomplete="off" value="${esc(ia.key||'')}" placeholder="Pega aquí tu clave">
+      <button class="btn" style="flex:none;width:auto;margin:0" onclick="guardarClave()">Guardar</button></div>
+    <label>Modelo</label>
+    <select id="iaModel" onchange="ia.model=this.value;saveIA()"><option>${esc(ia.model || '—')}</option></select>
+    <p class="muted" id="iaEstado">${ia.key ? '' : 'Sin clave todavía'}</p>`}
+    <p class="muted">Las claves se guardan solo en este móvil y no van en las copias de seguridad.</p>
+  </div>
+  <div class="card"><h3>Copia de seguridad</h3>
+    <p class="muted">Todo se guarda solo en este móvil. Descarga una copia de vez en cuando por si cambias de teléfono.</p>
+    <button class="btn" onclick="exportar()">Descargar copia</button>
+    <button class="btn ghost" onclick="importFile.click()">Restaurar una copia</button>
+    <input type="file" id="importFile" accept=".json,application/json" hidden onchange="importar(this.files[0])">
+  </div>
+  <div class="card"><h3>Resumen</h3><div class="muted">
+    ${db.porciones.length} porciones · ${db.recetas.length} recetas · ${db.calculos.length} productos en la calculadora · ${db.biblioteca.length} registros en la biblioteca</div></div>
+  <div class="card"><h3>Próximamente…</h3><p class="muted">Aquí irán las nuevas secciones que se te vayan ocurriendo 💡</p></div>`;
+}
+function exportar(){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(db,null,2)], {type:'application/json'}));
+  a.download = `lucia-copia-${new Date().toISOString().slice(0,10)}.json`; a.click();
+}
+function importar(file){
+  if(!file) return;
+  file.text().then(t => { const d = JSON.parse(t);
+    if(!d.porciones || !d.biblioteca) throw 0;
+    if(confirm('Esto reemplaza los datos actuales por los de la copia. ¿Seguir?')){ db = d; save(); render(); alert('Copia restaurada ✔') }
+  }).catch(() => alert('Ese archivo no parece una copia de Lucía.'));
+}
+
+/* ---------- Diálogo genérico ---------- */
+const dlg = $('#dlg');
+function openDialog(html, onSubmit){
+  const form = $('#dlgForm'); form.innerHTML = html;
+  form.onsubmit = e => {
+    const v = e.submitter && e.submitter.value;
+    if(v === 'x') return;
+    if(v === 'del' && !confirm('¿Seguro que quieres borrarlo?')){ e.preventDefault(); return }
+    const data = Object.fromEntries(new FormData(form));
+    if(onSubmit(data, v, form) === false){ e.preventDefault(); alert('Rellena los campos obligatorios') }
+  };
+  if(!dlg.open) dlg.showModal();
+}
+dlg.addEventListener('click', e => { if(e.target === dlg) dlg.close() });
+
+render();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
