@@ -152,7 +152,7 @@ function render(){
   const T = {
     cocina: ['Cocina 🍳','Todo medido a la medida de Lucía'],
     biblioteca: ['Biblioteca 📚','Tus tallas, tiendas y favoritos'],
-    asistente: ['Asistente 💬','Pregúntale lo que quieras de cocina'],
+    asistente: ['Asistente 💬','Responde con lo que tienes guardado'],
     ajustes: ['Ajustes ⚙️','Copia de seguridad y más'],
   }[state.tab];
   $('#title').textContent = T[0]; $('#subtitle').textContent = T[1];
@@ -347,212 +347,123 @@ function editBiblio(bid){
   });
 }
 
-/* ================= ASISTENTE (Gemini, plan gratuito) ================= */
-/* La clave se guarda aparte para que no viaje en las copias de seguridad. */
-const IA_KEY = 'lucia-ia-v1';
-let ia = (() => { try{ return JSON.parse(localStorage.getItem(IA_KEY)) || {} }catch{ return {} } })();
-ia.chat = ia.chat || [];
-function saveIA(){ localStorage.setItem(IA_KEY, JSON.stringify(ia)) }
-let iaBusy = false;
+/* ================= ASISTENTE (100% interno, gratis, sin internet) =================
+   No usa ninguna IA externa: entiende preguntas sencillas y responde SOLO
+   con lo que hay guardado en la app (porciones, recetas, calculadora, biblioteca). */
+const CHAT_KEY = 'lucia-chat-v1';
+localStorage.removeItem('lucia-ia-v1');   // limpia claves de la versión anterior
+let chat = (() => { try{ return JSON.parse(localStorage.getItem(CHAT_KEY)) || [] }catch{ return [] } })();
+function saveChat(){ localStorage.setItem(CHAT_KEY, JSON.stringify(chat.slice(-60))) }
 
-function contextoLucia(){
-  const L = [];
-  L.push('PORCIONES DE LUCÍA (lo que come ella en una ración):');
-  db.porciones.forEach(p => L.push(`- ${p.nombre}: ${p.cantidad} ${p.unidad}`));
-  if(db.calculos.length){ L.push('\nPRODUCTOS EN POLVO GUARDADOS:');
-    db.calculos.forEach(c => L.push(`- ${c.nombre}: ${c.polvo} g de polvo para ${c.liquido} ml`)) }
-  if(db.recetas.length){ L.push('\nSUS RECETAS:');
-    db.recetas.forEach(r => L.push(`- ${r.nombre} (original para ${r.raciones}): ` + r.ingredientes.map(i => `${i.nombre} ${i.cantidad} ${i.unidad}`).join(', '))) }
-  if(db.biblioteca.length){ L.push('\nSU BIBLIOTECA (tallas y productos):');
-    db.biblioteca.forEach(b => L.push(`- ${b.tienda}${b.categoria?' / '+b.categoria:''}: ${b.producto}${b.talla?' — talla '+b.talla:''}${b.notas?' ('+b.notas+')':''}`)) }
-  return L.join('\n');
-}
-function instrucciones(){
-  return `Eres el asistente personal de Lucía dentro de su app. Hablas en español de España, cercano y breve.
-Sobre todo la ayudas con cocina: recetas, cantidades, sustituciones, conservación, y calcular proporciones (por ejemplo cuánto polvo de gelatina o flan echar para cierta cantidad de líquido).
-Cuando des una receta, dala para UNA porción de Lucía usando sus cantidades de abajo, en gramos o ml, salvo que pida otra cosa.
-Si te pregunta por tallas o productos, usa su biblioteca. Si algo no está en sus datos, dilo en lugar de inventarlo.
-Usa listas cortas. Nada de introducciones largas.
+const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9ñ.,\s]/g,' ');
+const STOP = new Set(('a al algo con como cual cuales cuanto cuanta cuantos cuantas de del el en es esta este eso hay hacer hago la las le lo los me mi mis para pero por puedo que quiero se si sin soy su sus tengo un una uno unos y o yo tu te dime receta recetas talla tallas porcion porciones gramos g ml litro litros hoy cenar comer ceno como algun alguna tiene tienes cosas cosa usar uso echar echo poner pongo necesito').split(' '));
+const tokens = s => norm(s).split(/[\s.,]+/).filter(w => w.length > 2 && !STOP.has(w)).map(raiz);
+const raiz = w => w.replace(/(es|s)$/,'');          // pescados → pescado, tomates → tomate
+const coincide = (q, texto) => { const t = tokens(texto); return q.filter(w => t.some(x => x.startsWith(w) || w.startsWith(x))).length };
 
-DATOS DE LUCÍA:
-${contextoLucia()}`;
+/* Cantidad de líquido en una frase: "300 ml", "1,5 litros", "una taza", "medio litro" */
+function liquido(q){
+  const n = norm(q);
+  let m = n.match(/(\d+(?:[.,]\d+)?)\s*(ml|mililitros?|cl|l\b|litros?|tazas?|vasos?)/);
+  if(m){ const v = num(m[1]), u = m[2];
+    return v * (/^ml|^mili/.test(u) ? 1 : u === 'cl' ? 10 : /^l/.test(u) ? 1000 : /^taza/.test(u) ? 250 : 200) }
+  if(/medio litro/.test(n)) return 500;
+  if(/(un|1) litro/.test(n)) return 1000;
+  if(/(una|1) taza/.test(n)) return 250;
+  if(/(un|1) vaso/.test(n)) return 200;
+  return null;
 }
+function porcionesPedidas(q){
+  const m = norm(q).match(/(?:para|x)\s*(\d+(?:[.,]\d+)?)\s*(?:porcion|racion|persona)?/);
+  return m && !/ml|litro|taza|vaso/.test(norm(q).slice(m.index, m.index + m[0].length + 8)) ? num(m[1]) : null;
+}
+
+function responder(q){
+  const n = norm(q), qt = tokens(q);
+
+  // 1) Calculadora: "cuánta gelatina para 300 ml"
+  const ml = liquido(q);
+  const calc = db.calculos.map(c => ({c, s: coincide(qt, c.nombre)})).sort((a,b) => b.s - a.s)[0];
+  if(ml && db.calculos.length && (calc.s > 0 || /polvo|sobre|gelatina|flan/.test(n))){
+    const c = calc.s > 0 ? calc.c : db.calculos[0];
+    return `Para **${fmt(ml)} ml** de ${esc(c.nombre)}:\n- Echa **${fmt(c.polvo / c.liquido * ml)} g de polvo**\n\n(Tu sobre: ${fmt(c.polvo)} g para ${fmt(c.liquido)} ml)`;
+  }
+
+  // 2) Tallas / biblioteca
+  const biblio = db.biblioteca.map(b => ({b, s: coincide(qt, [b.tienda,b.categoria,b.producto,b.notas].join(' '))})).filter(x => x.s > 0).sort((a,b) => b.s - a.s);
+  const pideTalla = /talla|tamano|que uso|me queda|mi numero/.test(n);
+  if(biblio.length && (pideTalla || !db.recetas.some(r => coincide(qt, r.nombre + ' ' + r.ingredientes.map(i => i.nombre).join(' '))))){
+    const top = biblio.filter(x => x.s === biblio[0].s).slice(0, 5);
+    return top.map(({b}) => `- **${esc(b.tienda)}** · ${esc(b.producto)}${b.talla ? `: talla **${esc(b.talla)}**` : ''}${b.notas ? ` _(${esc(b.notas)})_` : ''}`).join('\n');
+  }
+  if(pideTalla) return 'No tengo esa talla guardada todavía. Apúntala en **Biblioteca** con el botón +.';
+
+  // 3) Porciones: "¿cuánto arroz como?" (si no pide una receta)
+  const veces = porcionesPedidas(q) || 1;
+  const porc = db.porciones.filter(p => coincide(qt, p.nombre));
+  const respPorc = () => porc.map(p => `- Tu porción de **${esc(p.nombre)}**: **${fmt(p.cantidad * veces)} ${esc(p.unidad)}**${veces != 1 ? ` (para ${fmt(veces)})` : ''}`).join('\n');
+  if(porc.length && /cuant|porcion|racion|como yo|me pongo|me echo/.test(n) && !/receta|hacer|preparar|cocinar/.test(n)) return respPorc();
+
+  // 4) Recetas: por nombre o por ingredientes que tiene
+  const recs = db.recetas.map(r => ({r, s: coincide(qt, r.nombre) * 2 + coincide(qt, r.ingredientes.map(i => i.nombre).join(' '))}))
+    .filter(x => x.s > 0).sort((a,b) => b.s - a.s);
+  if(recs.length){
+    const {r} = recs[0], {f} = factorLucia(r);
+    let out = `**${esc(r.nombre)}** — ${fmt(veces)} ${veces == 1 ? 'porción' : 'porciones'} de Lucía:\n` +
+      r.ingredientes.map(i => `- ${esc(i.nombre)}: **${fmt(i.cantidad * f * veces)} ${esc(i.unidad)}**`).join('\n');
+    if(r.pasos) out += `\n\n${esc(r.pasos)}`;
+    if(recs.length > 1) out += `\n\nTambién podrías hacer: ${recs.slice(1, 4).map(x => esc(x.r.nombre)).join(', ')}.`;
+    return out;
+  }
+
+  if(porc.length) return respPorc();
+
+  // 5) Preguntas generales
+  if(/receta|cocin|cenar|comer|comida|ceno|almuerzo|desayuno/.test(n)){
+    if(!db.recetas.length) return 'Aún no tienes recetas guardadas. Añádelas en **Cocina → Recetas** y te diré cuáles puedes hacer.';
+    return 'Tus recetas guardadas:\n' + db.recetas.map(r => `- ${esc(r.nombre)}`).join('\n') + '\n\nPregúntame por una o dime qué ingredientes tienes.';
+  }
+  if(/hola|buenas|hey/.test(n)) return '¡Hola, Lucía! Pregúntame por tus recetas, tus porciones, cuánto polvo echar o tus tallas.';
+  return 'Eso no lo tengo guardado en la app. Solo sé lo que hay en **Cocina** y **Biblioteca**: añádelo ahí y te lo sabré decir.';
+}
+
 function md(t){
-  let h = esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|\n)#{1,4} ?(.+)/g,'$1<b>$2</b>');
-  h = h.replace(/(?:^|\n)((?:[*-] .+(?:\n|$))+)/g, (m, block) =>
-    '\n<ul>' + block.trim().split('\n').map(l => `<li>${l.replace(/^[*-] /,'')}</li>`).join('') + '</ul>');
+  let h = t.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/_\((.+?)\)_/g,'<span class="muted">($1)</span>');
+  h = h.replace(/(?:^|\n)((?:- .+(?:\n|$))+)/g, (m, block) =>
+    '\n<ul>' + block.trim().split('\n').map(l => `<li>${l.slice(2)}</li>`).join('') + '</ul>');
   return h.replace(/\n/g,'<br>').replace(/<br><ul>/g,'<ul>').replace(/<\/ul><br>/g,'</ul>');
 }
 
 function viewAsistente(){
-  if(!iaListo()) return `<div class="card"><h3>Conecta el asistente (gratis)</h3>
-    <p class="muted">El asistente usa Gemini de Google con su plan gratuito. Solo hay que hacerlo una vez:</p>
-    <ol class="muted" style="padding-left:20px;margin:6px 0">
-      <li>Entra en <b>aistudio.google.com/apikey</b> con tu cuenta de Google (mejor una personal de Gmail).</li>
-      <li>Pulsa «Create API key» y cópiala.</li>
-      <li>Pégala en Ajustes → Asistente.</li></ol>
-    <p class="muted">¿Prefieres Claude? También se puede elegir en Ajustes (es de pago por uso).</p>
-    <button class="btn" onclick="irA('ajustes')">Ir a Ajustes</button></div>
-    <div class="card"><h3>Mientras tanto…</h3>
-    <p class="muted">Copia tus datos y pégalos en la app de Gemini o Claude para que te responda con tus porciones.</p>
-    <button class="btn ghost" onclick="copiarContexto()">Copiar mis datos</button></div>`;
   setTimeout(() => {
     const t = $('#iaTxt'); if(!t) return;
     t.oninput = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px' };
-    $('#iaSend').onclick = enviarIA;
+    t.onkeydown = e => { if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); enviar() } };
+    $('#iaSend').onclick = enviar;
     scrollTo(0, document.body.scrollHeight);
   });
-  const sugerencias = ['¿Qué ceno hoy con pescado y quinoa?','¿Cuánta gelatina para 300 ml?','Receta de flan para mí sola'];
+  const sug = ['¿Cuánta gelatina para 300 ml?','¿Qué receta puedo hacer con pescado?','¿Cuánto arroz como?','¿Qué talla uso en …?'];
   return `<div class="chat">
-    ${ia.chat.length ? '' : `<div class="empty">Pregúntame lo que quieras.<br>Ya me sé tus porciones 😉
-      <div class="chips" style="justify-content:center;margin-top:12px">${sugerencias.map(s =>
-        `<button onclick="$('#iaTxt').value=${esc(JSON.stringify(s))};enviarIA()">${esc(s)}</button>`).join('')}</div></div>`}
-    ${ia.chat.map(m => `<div class="msg ${m.role==='user'?'u':'m'}">${m.role==='user'?esc(m.text).replace(/\n/g,'<br>'):md(m.text)}</div>`).join('')}
-    ${iaBusy ? '<div class="msg m typing">Pensando…</div>' : ''}
-    ${ia.chat.length ? `<button class="link" style="align-self:center" onclick="if(confirm('¿Borrar la conversación?')){ia.chat=[];saveIA();render()}">Borrar conversación</button>` : ''}
+    ${chat.length ? '' : `<div class="empty">Pregúntame por tus recetas, porciones, la calculadora o tus tallas.<br>
+      <span class="muted">Solo uso lo que hay guardado en la app: gratis y sin internet.</span>
+      <div class="chips" style="justify-content:center;margin-top:12px">${sug.map(s =>
+        `<button onclick="$('#iaTxt').value=${esc(JSON.stringify(s.replace(' …','')))};$('#iaTxt').focus()">${esc(s)}</button>`).join('')}</div></div>`}
+    ${chat.map(m => `<div class="msg ${m.role==='user'?'u':'m'}">${m.role==='user' ? esc(m.text).replace(/\n/g,'<br>') : md(m.text)}</div>`).join('')}
+    ${chat.length ? `<button class="link" style="align-self:center" onclick="if(confirm('¿Borrar la conversación?')){chat=[];saveChat();render()}">Borrar conversación</button>` : ''}
   </div>
   <div class="composer"><div class="row">
     <textarea id="iaTxt" rows="1" placeholder="Escribe tu pregunta…"></textarea>
-    <button class="send" id="iaSend" ${iaBusy?'disabled':''} aria-label="Enviar">➤</button></div></div>`;
+    <button class="send" id="iaSend" aria-label="Enviar">➤</button></div></div>`;
 }
-function irA(tab){ document.querySelector(`nav button[data-tab=${tab}]`).click() }
-/* Historial para enviar: sin mensajes de error y alternando usuario/asistente. */
-function historial(){
-  const out = [];
-  // Fuera los errores y las preguntas que terminaron en error.
-  const ok = ia.chat.filter((m, i) => !m.err && !(m.role === 'user' && ia.chat[i+1]?.err));
-  for(const m of ok.slice(-20)){
-    const last = out[out.length-1];
-    if(last && last.role === m.role) last.text += '\n\n' + m.text; else out.push({role:m.role, text:m.text});
-  }
-  while(out.length && out[0].role !== 'user') out.shift();
-  return out;
-}
-const iaListo = () => ia.proveedor === 'claude' ? !!ia.claudeKey : !!ia.key;
-
-async function enviarIA(){
-  const t = $('#iaTxt'), q = t.value.trim();
-  if(!q || iaBusy) return;
-  ia.chat.push({role:'user', text:q}); saveIA(); iaBusy = true; render();
-  try{
-    const txt = ia.proveedor === 'claude' ? await preguntarClaude() : await preguntarGemini();
-    ia.chat.push({role:'model', text: txt || 'No he podido responder a eso. Prueba a preguntarlo de otra forma.'});
-  }catch(e){
-    const msg = String(e.message || e);
-    ia.chat.push({role:'model', err:true, text:'⚠️ ' + (/Failed to fetch|NetworkError|Connection error/i.test(msg) ? 'No hay conexión a internet.' : msg)});
-  }
-  iaBusy = false; saveIA();
-  if(state.tab === 'asistente') render();
-}
-
-async function preguntarGemini(){
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(ia.model || 'gemini-flash-latest')}:generateContent`, {
-    method:'POST', headers:{'Content-Type':'application/json','x-goog-api-key':ia.key},
-    body: JSON.stringify({
-      systemInstruction:{parts:[{text:instrucciones()}]},
-      contents: historial().map(m => ({role:m.role, parts:[{text:m.text}]})),
-    })});
-  const d = await r.json();
-  if(!r.ok) throw new Error(errorIA(r.status, d));
-  return (d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
-}
-
-/* Claude, con el SDK oficial de Anthropic cargado en el navegador. */
-const CLAUDE_MODELOS = [
-  ['claude-opus-5-5','Claude Opus 5.5 (el más listo)'],
-  ['claude-sonnet-5-5','Claude Sonnet 5.5 (equilibrado)'],
-  ['claude-haiku-5-5','Claude Haiku 5.5 (el más barato y rápido)'],
-];
-let AnthropicSDK = null;
-async function preguntarClaude(){
-  if(!AnthropicSDK) AnthropicSDK = (await import('https://esm.sh/@anthropic-ai/sdk')).default;
-  // La clave es de Lucía y solo vive en su móvil, por eso se permite usarla desde el navegador.
-  const client = new AnthropicSDK({apiKey: ia.claudeKey, dangerouslyAllowBrowser: true});
-  const model = ia.claudeModel || 'claude-opus-5-5';
-  const params = {
-    model, max_tokens: 16000,
-    output_config: {effort: 'low'},   // charla corta: respuestas rápidas y baratas
-    system: instrucciones(),
-    messages: historial().map(m => ({role: m.role === 'model' ? 'assistant' : 'user', content: m.text})),
-  };
-  let res;
-  try{
-    // Opus/Sonnet 5.5: si un filtro de seguridad rechaza la pregunta, la API reintenta sola con otro modelo.
-    res = model === 'claude-haiku-5-5'
-      ? await client.messages.create(params)
-      : await client.beta.messages.create({...params, betas:['server-side-fallback-2026-07-01'], fallbacks:'default'});
-  }catch(e){
-    if(e instanceof AnthropicSDK.AuthenticationError) throw new Error('La clave de Claude no es válida. Revísala en Ajustes.');
-    if(e instanceof AnthropicSDK.PermissionDeniedError) throw new Error('Esa clave no tiene permiso para usar Claude.');
-    if(e instanceof AnthropicSDK.RateLimitError) throw new Error('Demasiadas preguntas seguidas. Espera un momento.');
-    if(e instanceof AnthropicSDK.APIConnectionError) throw new Error('No hay conexión a internet.');
-    if(e instanceof AnthropicSDK.APIError && /credit|billing/i.test(e.message)) throw new Error('No queda saldo en la cuenta de Claude (console.anthropic.com → Billing).');
-    throw e;
-  }
-  if(res.stop_reason === 'refusal') return 'Prefiero no responder a eso. Prueba a preguntarlo de otra forma.';
-  return res.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
-}
-function errorIA(status, d){
-  const m = d?.error?.message || '';
-  if(status === 400 && /API key/i.test(m)) return 'La clave no es válida. Revísala en Ajustes.';
-  if(status === 403) return 'La clave no tiene permiso. Si es de la universidad, prueba con una cuenta personal de Gmail.';
-  if(status === 404) return 'Ese modelo ya no existe. Elige otro en Ajustes → Asistente.';
-  if(status === 429) return 'Has llegado al límite gratuito por ahora. Espera un rato y vuelve a probar.';
-  return `Error ${status}: ${m}`;
-}
-function copiarContexto(){
-  const txt = instrucciones() + '\n\nMi pregunta: ';
-  navigator.clipboard.writeText(txt).then(() => alert('Copiado ✔ Pégalo en Gemini o Claude y escribe tu pregunta al final.'),
-    () => alert('No se pudo copiar.'));
-}
-async function cargarModelos(){
-  const sel = $('#iaModel'); if(!sel || !ia.key) return;
-  try{
-    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', {headers:{'x-goog-api-key':ia.key}});
-    const d = await r.json(); if(!r.ok) throw new Error(errorIA(r.status, d));
-    const ms = (d.models || []).filter(m => (m.supportedGenerationMethods||[]).includes('generateContent') && /gemini/.test(m.name) && !/embedding|image|tts|audio|live/.test(m.name))
-      .map(m => m.name.replace('models/',''));
-    if(!ms.length) return;
-    if(!ia.model || !ms.includes(ia.model)){ ia.model = ms.find(m => /flash/.test(m) && !/lite|preview|exp/.test(m)) || ms[0]; saveIA() }
-    sel.innerHTML = ms.map(m => `<option ${m===ia.model?'selected':''}>${m}</option>`).join('');
-    $('#iaEstado').textContent = '✔ Clave correcta, asistente listo';
-  }catch(e){ $('#iaEstado').textContent = '⚠️ ' + e.message }
-}
-function guardarClave(){
-  ia.key = $('#iaKeyIn').value.trim(); ia.model = ''; saveIA();
-  $('#iaEstado').textContent = ia.key ? 'Comprobando…' : 'Clave borrada';
-  cargarModelos();
+function enviar(){
+  const q = $('#iaTxt').value.trim(); if(!q) return;
+  chat.push({role:'user', text:q}, {role:'model', text:responder(q)});
+  saveChat(); render();
 }
 
 /* ================= AJUSTES ================= */
 function viewAjustes(){
-  const claude = ia.proveedor === 'claude';
-  if(!claude) setTimeout(cargarModelos);
-  return `<div class="card"><h3>Asistente</h3>
-    <label>¿Qué IA quieres usar?</label>
-    <div class="chips">
-      <button class="${claude?'':'on'}" onclick="ia.proveedor='gemini';saveIA();render()">Gemini (gratis)</button>
-      <button class="${claude?'on':''}" onclick="ia.proveedor='claude';saveIA();render()">Claude (de pago)</button>
-    </div>
-    ${claude ? `
-    <p class="muted">Necesita una clave de API de <b>console.anthropic.com</b> (API Keys) con algo de saldo en Billing. No sirve la suscripción de claude.ai: es aparte. Se paga solo lo que se use.</p>
-    <label>Clave de Claude</label>
-    <div class="row"><input id="clKeyIn" type="password" autocomplete="off" value="${esc(ia.claudeKey||'')}" placeholder="sk-ant-…">
-      <button class="btn" style="flex:none;width:auto;margin:0" onclick="ia.claudeKey=clKeyIn.value.trim();saveIA();iaEstado.textContent=ia.claudeKey?'✔ Guardada':'Clave borrada'">Guardar</button></div>
-    <label>Modelo</label>
-    <select onchange="ia.claudeModel=this.value;saveIA()">${CLAUDE_MODELOS.map(([v,t]) =>
-      `<option value="${v}" ${(ia.claudeModel||'claude-opus-5-5')===v?'selected':''}>${t}</option>`).join('')}</select>
-    <p class="muted" id="iaEstado">${ia.claudeKey ? '' : 'Sin clave todavía'}</p>` : `
-    <p class="muted">Clave gratuita de Gemini (aistudio.google.com/apikey).</p>
-    <label>Clave de API</label>
-    <div class="row"><input id="iaKeyIn" type="password" autocomplete="off" value="${esc(ia.key||'')}" placeholder="Pega aquí tu clave">
-      <button class="btn" style="flex:none;width:auto;margin:0" onclick="guardarClave()">Guardar</button></div>
-    <label>Modelo</label>
-    <select id="iaModel" onchange="ia.model=this.value;saveIA()"><option>${esc(ia.model || '—')}</option></select>
-    <p class="muted" id="iaEstado">${ia.key ? '' : 'Sin clave todavía'}</p>`}
-    <p class="muted">Las claves se guardan solo en este móvil y no van en las copias de seguridad.</p>
-  </div>
-  <div class="card"><h3>Copia de seguridad</h3>
+  return `<div class="card"><h3>Copia de seguridad</h3>
     <p class="muted">Todo se guarda solo en este móvil. Descarga una copia de vez en cuando por si cambias de teléfono.</p>
     <button class="btn" onclick="exportar()">Descargar copia</button>
     <button class="btn ghost" onclick="importFile.click()">Restaurar una copia</button>
